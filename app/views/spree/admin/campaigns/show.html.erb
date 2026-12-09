@@ -1,0 +1,64 @@
+<% content_for :page_title do %>
+  <%= link_to 'Crowdfunding', spree.admin_campaigns_url %> /
+  <%= @campaign.name %>
+<% end %>
+
+<% content_for :page_actions do %>
+  <% if can? :update, @campaign %>
+    <%= button_to 'Launch', spree.launch_admin_campaign_path(@campaign), class: 'btn btn-success', disabled: !@campaign.draft?, data: { confirm: 'Launch this campaign? Fees, currency and tiers are fixed afterwards.' } %>
+    <%= button_to 'Finalize now', spree.finalize_admin_campaign_path(@campaign), class: 'btn btn-outline-secondary', disabled: !@campaign.live?, data: { confirm: 'Resolve the campaign now? It is funded if the goal is met, otherwise every backer is refunded minus fees.' } %>
+    <%= button_to 'Cancel', spree.cancel_admin_campaign_path(@campaign), class: 'btn btn-danger', disabled: !(@campaign.draft? || @campaign.live?), data: { confirm: 'Cancel this campaign? Backers are refunded minus fees.' } %>
+    <%= button_link_to 'Edit', spree.edit_admin_campaign_path(@campaign), icon: 'edit.svg' %>
+  <% end %>
+  <%= button_link_to 'Export pledges (CSV)', spree.pledges_admin_campaign_path(@campaign, format: :csv), icon: 'download.svg' if can? :read, @campaign %>
+<% end %>
+
+<dl class="row">
+  <dt class="col-3">Status</dt><dd class="col-9"><%= @campaign.status %></dd>
+  <dt class="col-3">Goal</dt><dd class="col-9"><%= Spree::Money.new(@campaign.goal_amount, currency: @campaign.currency) %></dd>
+  <dt class="col-3">Pledged</dt>
+  <dd class="col-9"><%= Spree::Money.new(@campaign.pledged_amount, currency: @campaign.currency) %> (<%= @campaign.percent_funded %>%) from <%= @campaign.backers_count %> backers</dd>
+  <dt class="col-3">Deadline</dt><dd class="col-9"><%= @campaign.ends_at || '-' %></dd>
+  <dt class="col-3">Funding model</dt><dd class="col-9"><%= @campaign.funding_model %></dd>
+  <dt class="col-3">Fees</dt><dd class="col-9"><%= @campaign.fee_percent.to_d.to_s('F') %>% + <%= Spree::Money.new(@campaign.fee_fixed, currency: @campaign.currency) %></dd>
+  <dt class="col-3">Terms</dt><dd class="col-9"><%= @campaign.terms_url.presence || '-' %></dd>
+</dl>
+
+<h5>Tiers</h5>
+<div class="table-responsive">
+  <table class="table">
+    <thead><tr><th>Title</th><th>Price</th><th>Limit</th><th>Claimed</th><th>Remaining</th></tr></thead>
+    <tbody>
+      <% @campaign.reward_tiers.each do |tier| %>
+        <tr>
+          <td><%= tier.title %></td>
+          <td><%= Spree::Money.new(tier.price, currency: @campaign.currency) %></td>
+          <td><%= tier.limit || 'none' %></td>
+          <td><%= tier.claimed %></td>
+          <td><%= tier.remaining || '-' %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+</div>
+
+<h5>Pledges</h5>
+<% if @pledges.any? %>
+  <div class="table-responsive">
+    <table class="table">
+      <thead><tr><th>Order</th><th>Amount</th><th>Status</th><th>Refunded</th></tr></thead>
+      <tbody>
+        <% @pledges.each do |pledge| %>
+          <tr>
+            <td><%= link_to pledge.order.number, spree.edit_admin_order_path(pledge.order) %></td>
+            <td><%= Spree::Money.new(pledge.amount, currency: @campaign.currency) %></td>
+            <td><%= pledge.status %></td>
+            <td><%= pledge.refunded_amount.to_d.positive? ? Spree::Money.new(pledge.refunded_amount, currency: @campaign.currency) : '-' %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+<% else %>
+  <p class="text-muted">No pledges yet.</p>
+<% end %>

@@ -1,13 +1,18 @@
 module Spree
   class RewardTier < Spree::Base
     belongs_to :campaign, class_name: 'Spree::Campaign', inverse_of: :reward_tiers
-    belongs_to :variant, class_name: 'Spree::Variant'
+    belongs_to :variant, class_name: 'Spree::Variant', optional: true
+
+    # Set on a new tier with no variant: an ordinary product is created for it (see TierProduct).
+    attr_accessor :new_price
 
     validates :title, presence: true
+    before_validation :build_product_variant, on: :create
     validates :variant, presence: true
-    validates :variant_id, uniqueness: true
+    validates :variant_id, uniqueness: true, allow_nil: true
     validates :limit, numericality: { only_integer: true, greater_than_or_equal_to: 0 }, allow_nil: true
     validate :variant_not_in_use_elsewhere
+    validate :commitments_fixed_once_launched
 
     after_save :flag_variant
     after_save { SpreeCrowdfunding::TierStock.sync(self) }
@@ -36,6 +41,21 @@ module Spree
     end
 
     private
+
+    def build_product_variant
+      return if variant_id.present? || new_price.blank?
+
+      self.variant = SpreeCrowdfunding::TierProduct.create_variant(title: title, price: new_price, currency: campaign&.currency)
+    end
+
+    # Cap, product and shipping behaviour are what backers pledged against.
+    def commitments_fixed_once_launched
+      return if new_record? || campaign.nil? || campaign.status == 'draft'
+
+      %w[variant_id limit ships].each do |attr|
+        errors.add(attr, 'cannot change after the campaign has launched') if will_save_change_to_attribute?(attr)
+      end
+    end
 
     def variant_not_in_use_elsewhere
       return if variant.nil? || variant.crowdfunding_campaign_id.nil?

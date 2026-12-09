@@ -26,12 +26,9 @@ module Spree
     validate :ends_after_starts
     validate :settings_locked_once_live
     validate :live_deadline_in_future
+    validate :tiers_fixed_once_launched
 
     scope :public_visible, -> { where(status: %w[live funded]) }
-
-    def to_param
-      slug
-    end
 
     def draft?
       status == 'draft'
@@ -147,6 +144,14 @@ module Spree
 
       changed_locked = LOCKED_WHEN_LIVE & changed
       changed_locked.each { |attr| errors.add(attr, 'cannot change after the campaign has launched') }
+    end
+
+    # Backers pledged against these tiers, so the set cannot change once launched.
+    def tiers_fixed_once_launched
+      return if new_record? || status_in_database == 'draft'
+      return unless reward_tiers.any? { |tier| tier.new_record? || tier.marked_for_destruction? }
+
+      errors.add(:reward_tiers, 'cannot be added or removed after the campaign has launched')
     end
 
     def live_deadline_in_future

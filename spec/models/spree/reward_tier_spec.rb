@@ -51,3 +51,61 @@ RSpec.describe Spree::RewardTier do
     expect(create(:variant).crowdfunding_reward).to be false
   end
 end
+
+RSpec.describe Spree::RewardTier, 'creating a product' do
+  let(:campaign) { create(:campaign) }
+
+  it 'creates an ordinary product and flags only its master variant' do
+    tier = Spree::RewardTier.create!(campaign: campaign, title: 'Standard box', new_price: 40, limit: 3)
+    product = tier.variant.product
+    expect(product.name).to eq 'Standard box'
+    expect(tier.price).to eq 40
+    expect(tier.variant).to be_is_master
+    expect(tier.variant.crowdfunding_reward).to be true
+    expect(product.class).to eq Spree::Product
+  end
+
+  it 'prices in the campaign currency' do
+    eur = create(:campaign, currency: 'EUR')
+    tier = Spree::RewardTier.create!(campaign: eur, title: 'Euro tier', new_price: 30)
+    expect(tier.reload.price).to eq 30
+    expect(tier.variant.price_in('EUR').amount).to eq 30
+  end
+
+  it 'links an existing variant instead when one is given' do
+    variant = create(:variant)
+    tier = Spree::RewardTier.create!(campaign: campaign, title: 'Existing', variant: variant)
+    expect(tier.variant).to eq variant
+  end
+
+  context 'once the campaign is live' do
+    let(:live) { create(:campaign, :live) }
+    let(:tier) { live.reward_tiers.first }
+
+    it 'locks the limit and the variant' do
+      expect(tier.update(limit: 99)).to be false
+      expect(tier.errors[:limit]).to be_present
+    end
+
+    it 'still allows editing the description' do
+      expect(tier.update(description: 'Better words')).to be true
+    end
+
+    it 'locks the variant price' do
+      price = tier.variant.default_price
+      expect(price.update(amount: 1)).to be false
+      expect(price.errors[:amount]).to be_present
+    end
+
+    it 'blocks adding or removing tiers through the campaign' do
+      live.reward_tiers.build(title: 'Late', new_price: 5)
+      expect(live.save).to be false
+      expect(live.errors[:reward_tiers]).to be_present
+    end
+  end
+
+  it 'leaves prices of ordinary variants editable' do
+    variant = create(:variant)
+    expect(variant.default_price.update(amount: 77)).to be true
+  end
+end

@@ -63,7 +63,10 @@ RSpec.describe SpreeCrowdfunding::PledgeRecorder do
   end
 
   describe 'when two backers take the last unit' do
-    before { tier.update!(limit: 1) }
+    before do
+      tier.update_columns(limit: 1)
+      SpreeCrowdfunding::TierStock.sync(tier.reload)
+    end
 
     it 'refuses the second completion with Spree stock error, leaving one pledge and no negative stock' do
       first = build_checkout(variant)

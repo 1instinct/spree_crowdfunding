@@ -1,0 +1,56 @@
+<% content_for :page_title do %>
+  Crowdfunding
+<% end %>
+
+<% content_for :page_actions do %>
+  <%= button_link_to 'New campaign', new_object_url, class: 'btn-success', icon: 'add.svg' %>
+<% end if can? :create, Spree::Campaign %>
+
+<% if @campaigns.any? %>
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Status</th>
+          <th>Progress</th>
+          <th>Backers</th>
+          <th>Time left</th>
+          <th class="actions"></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @campaigns.each do |campaign| %>
+          <tr id="<%= spree_dom_id campaign %>">
+            <td><%= link_to campaign.name, spree.admin_campaign_path(campaign) %></td>
+            <td><%= campaign.status %></td>
+            <td>
+              <%= Spree::Money.new(campaign.pledged_amount, currency: campaign.currency) %>
+              of <%= Spree::Money.new(campaign.goal_amount, currency: campaign.currency) %>
+              (<%= campaign.percent_funded %>%)
+            </td>
+            <td><%= campaign.backers_count %></td>
+            <td>
+              <% if campaign.live? %>
+                <%= campaign.ends_at ? "#{(campaign.seconds_left / 86_400.0).ceil} days" : '-' %>
+              <% else %>
+                -
+              <% end %>
+            </td>
+            <td class="actions">
+              <span class="d-flex justify-content-end">
+                <%= link_to_edit(campaign, no_text: true) if can? :edit, campaign %>
+                <%= link_to_delete(campaign, no_text: true) if can?(:destroy, campaign) && campaign.draft? %>
+              </span>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+<% else %>
+  <div class="alert alert-info no-objects-found">
+    No campaigns found,
+    <%= link_to('add one', new_object_url) if can? :create, Spree::Campaign %>!
+  </div>
+<% end %>

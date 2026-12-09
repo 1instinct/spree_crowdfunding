@@ -1,0 +1,156 @@
+<% launched = f.object.persisted? && !f.object.draft? %>
+<div data-hook="admin_campaign_form_fields">
+  <% if launched %>
+    <p class="text-muted">
+      This campaign has launched. Goal and deadline can still change; currency, fees, funding model and the reward set are fixed
+      so backers get what they were shown.
+    </p>
+  <% end %>
+  <div class="row">
+    <div class="col-12 col-md-6">
+      <%= f.field_container :name, class: ['form-group'] do %>
+        <%= f.label :name, 'Name' %>
+        <%= f.text_field :name, class: 'form-control' %>
+        <%= f.error_message_on :name %>
+      <% end %>
+
+      <%= f.field_container :slug, class: ['form-group'] do %>
+        <%= f.label :slug, 'Slug' %>
+        <%= f.text_field :slug, class: 'form-control', disabled: launched %>
+        <small class="form-text text-muted">Lowercase letters, digits and dashes. Used in the public URL.</small>
+        <%= f.error_message_on :slug %>
+      <% end %>
+
+      <%= f.field_container :summary, class: ['form-group'] do %>
+        <%= f.label :summary, 'Summary' %>
+        <%= f.text_area :summary, rows: 2, class: 'form-control' %>
+      <% end %>
+
+      <%= f.field_container :story, class: ['form-group'] do %>
+        <%= f.label :story, 'Story' %>
+        <%= f.text_area :story, rows: 6, class: 'form-control' %>
+      <% end %>
+
+      <%= f.field_container :image, class: ['form-group'] do %>
+        <%= f.label :image, 'Image' %>
+        <%= f.file_field :image, class: 'form-control-file' %>
+      <% end %>
+    </div>
+
+    <div class="col-12 col-md-6">
+      <div class="form-row">
+        <%= f.field_container :goal_amount, class: ['form-group', 'col-8'] do %>
+          <%= f.label :goal_amount, 'Goal amount' %>
+          <%= f.number_field :goal_amount, step: '0.01', min: '0.01', class: 'form-control' %>
+          <%= f.error_message_on :goal_amount %>
+        <% end %>
+        <%= f.field_container :currency, class: ['form-group', 'col-4'] do %>
+          <%= f.label :currency, 'Currency' %>
+          <%= f.text_field :currency, class: 'form-control', disabled: launched, maxlength: 3, placeholder: 'e.g. USD' %>
+          <%= f.error_message_on :currency %>
+        <% end %>
+      </div>
+
+      <%= f.field_container :starts_at, class: ['form-group'] do %>
+        <%= f.label :starts_at, 'Starts at (optional)' %>
+        <%= f.text_field :starts_at, type: 'datetime-local', value: f.object.starts_at&.strftime('%Y-%m-%dT%H:%M'), class: 'form-control' %>
+        <%= f.error_message_on :starts_at %>
+      <% end %>
+
+      <%= f.field_container :ends_at, class: ['form-group'] do %>
+        <%= f.label :ends_at, 'Deadline' %>
+        <%= f.text_field :ends_at, type: 'datetime-local', value: f.object.ends_at&.strftime('%Y-%m-%dT%H:%M'), class: 'form-control' %>
+        <small class="form-text text-muted">Required to launch. Times are in <%= Time.zone.name %>.</small>
+        <%= f.error_message_on :ends_at %>
+      <% end %>
+
+      <%= f.field_container :funding_model, class: ['form-group'] do %>
+        <%= f.label :funding_model, 'Funding model' %>
+        <%= f.select :funding_model, Spree::Campaign::FUNDING_MODELS, {}, class: 'custom-select', disabled: launched %>
+        <small class="form-text text-muted">all_or_nothing refunds backers (minus fees) when the goal is missed; keep_it_all does not.</small>
+      <% end %>
+
+      <div class="form-row">
+        <%= f.field_container :fee_percent, class: ['form-group', 'col-6'] do %>
+          <%= f.label :fee_percent, 'Processing fee (%)' %>
+          <%= f.number_field :fee_percent, step: '0.001', min: 0, max: 100, class: 'form-control', disabled: launched %>
+          <%= f.error_message_on :fee_percent %>
+        <% end %>
+        <%= f.field_container :fee_fixed, class: ['form-group', 'col-6'] do %>
+          <%= f.label :fee_fixed, 'Processing fee (fixed)' %>
+          <%= f.number_field :fee_fixed, step: '0.01', min: 0, class: 'form-control', disabled: launched %>
+          <%= f.error_message_on :fee_fixed %>
+        <% end %>
+      </div>
+      <small class="form-text text-muted mb-3">
+        Deducted from each refund when a goal is missed and shown to backers before they pledge. Defaults are Stripe's standard card rate;
+        check them against your own Stripe pricing.
+      </small>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="col-12 col-md-6">
+      <%= f.field_container :terms_url, class: ['form-group'] do %>
+        <%= f.label :terms_url, 'Terms and Conditions URL' %>
+        <%= f.text_field :terms_url, class: 'form-control', placeholder: 'https://' %>
+        <small class="form-text text-muted">Required to launch.</small>
+        <%= f.error_message_on :terms_url %>
+      <% end %>
+    </div>
+    <div class="col-12 col-md-6">
+      <%= f.field_container :fine_print, class: ['form-group'] do %>
+        <%= f.label :fine_print, 'Fine print' %>
+        <%= f.text_area :fine_print, rows: 4, class: 'form-control' %>
+        <small class="form-text text-muted">
+          Shown to backers. The refund-minus-fees rule is always appended automatically from the fee settings.
+          Have your own wording legally reviewed before launch.
+        </small>
+      <% end %>
+    </div>
+  </div>
+
+  <h5>Reward tiers</h5>
+  <p class="text-muted">
+    A tier is an ordinary product variant. Enter a title and price to create a product for it, or give the ID of an existing variant.
+    Leave the limit blank for no cap; limits are enforced through Spree stock. Leave unused rows blank.
+  </p>
+  <% slots = f.object.reward_tiers.to_a %>
+  <% slots += Array.new(launched ? 0 : [4 - slots.size, 1].max) { |i| Spree::RewardTier.new(position: slots.size + i) } %>
+  <%= f.fields_for :reward_tiers, slots do |tf| %>
+    <% persisted = tf.object.persisted? %>
+    <div class="row">
+      <div class="col-3 form-group">
+        <%= tf.label :title, 'Title', class: 'sr-only' %>
+        <%= tf.text_field :title, class: 'form-control', placeholder: 'Title' %>
+      </div>
+      <div class="col-2 form-group">
+        <% if persisted %>
+          <span class="form-control-plaintext"><%= Spree::Money.new(tf.object.price, currency: f.object.currency) %></span>
+        <% else %>
+          <%= tf.label :new_price, 'Price', class: 'sr-only' %>
+          <%= tf.number_field :new_price, step: '0.01', min: '0', class: 'form-control', placeholder: 'Price' %>
+        <% end %>
+      </div>
+      <div class="col-2 form-group">
+        <%= tf.label :variant_id, 'Variant ID', class: 'sr-only' %>
+        <%= tf.number_field :variant_id, class: 'form-control', placeholder: 'Variant ID', disabled: persisted %>
+      </div>
+      <div class="col-1 form-group">
+        <%= tf.label :limit, 'Limit', class: 'sr-only' %>
+        <%= tf.number_field :limit, min: 0, class: 'form-control', placeholder: 'Limit', disabled: launched && persisted %>
+      </div>
+      <div class="col-3 form-group">
+        <%= tf.label :description, 'Description', class: 'sr-only' %>
+        <%= tf.text_field :description, class: 'form-control', placeholder: 'Description' %>
+      </div>
+      <div class="col-1 form-group">
+        <%= tf.hidden_field :position %>
+        <% if persisted && !launched %>
+          <%= tf.check_box :_destroy %>
+          <%= tf.label :_destroy, 'Remove' %>
+        <% end %>
+      </div>
+    </div>
+  <% end %>
+</div>
