@@ -9,7 +9,9 @@ module SpreeCrowdfunding
     config.generators { |gen| gen.test_framework :rspec }
 
     def self.activate
-      Dir[File.join(__dir__, '../../app/**/*_decorator*.rb')].each do |klass|
+      # Decorators live outside the autoload paths and in the SpreeCrowdfunding namespace, so they
+      # can never collide with another extension's Spree::OrderDecorator and friends.
+      Dir[File.join(__dir__, 'decorators/*_decorator.rb')].sort.each do |klass|
         Rails.application.config.cache_classes ? require(klass) : load(klass)
       end
     end
