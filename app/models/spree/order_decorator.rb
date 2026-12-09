@@ -74,6 +74,8 @@ module Spree
     end
 
     def crowdfunding_cancel_pledge
+      return if SpreeCrowdfunding.finalizing?
+
       pledge = Spree::Pledge.find_by(order_id: id)
       return unless pledge&.counted?
 
