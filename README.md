@@ -78,7 +78,7 @@ Backers pledge by adding a tier's variant to the cart with the standard Storefro
 
 ## Admin
 
-Menu entry Crowdfunding. A tier is created from a title and price (an ordinary Spree product is created for it) or by giving the ID of an existing variant. Once a campaign is live, goal and deadline can still be edited; fees, currency, funding model, tier set, caps and tier prices are fixed.
+Menu entry Crowdfunding. Launch needs at least one tier whose product is available, a future deadline, a goal above zero, a terms URL and an active payment method. A tier is created from a title and price (an ordinary Spree product is created for it) or by giving the ID of an existing variant. Once a campaign is live, goal and deadline can still be edited; fees, currency, funding model, tier set, caps and tier prices are fixed.
 
 ## Development
 

@@ -93,6 +93,10 @@ module Spree
         errors.clear
         errors.add(:status, "must be draft to launch (is #{status})") unless draft?
         errors.add(:reward_tiers, 'need at least one tier') if reward_tiers.reject(&:marked_for_destruction?).empty?
+        unavailable = reward_tiers.reject(&:marked_for_destruction?).reject { |tier| tier.variant&.product&.available? }
+        if unavailable.any?
+          errors.add(:reward_tiers, "need an available product before launch (#{unavailable.map(&:title).to_sentence})")
+        end
         errors.add(:ends_at, 'must be in the future to launch') unless ends_at.present? && ends_at > Time.current
         errors.add(:goal_amount, 'must be greater than 0') unless goal_amount.to_d.positive?
         errors.add(:terms_url, 'is required to launch') if terms_url.blank?

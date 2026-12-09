@@ -86,6 +86,12 @@ RSpec.describe Spree::Campaign do
       expect(campaign.reload.status).to eq 'draft'
     end
 
+    it 'fails when a tier product is not available' do
+      tier = create(:reward_tier, campaign: campaign, title: 'Hidden one')
+      tier.variant.product.update_columns(available_on: nil)
+      expect { campaign.reload.launch! }.to raise_error(ActiveRecord::RecordInvalid, /available product.*Hidden one/)
+    end
+
     it 'fails without a future ends_at' do
       create(:reward_tier, campaign: campaign)
       campaign.update_columns(ends_at: 1.hour.ago)
